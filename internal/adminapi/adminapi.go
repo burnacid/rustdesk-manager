@@ -99,6 +99,7 @@ func (a *API) Routes(r chi.Router) {
 
 		r.Get("/settings", a.getSettings)
 		r.Patch("/settings", a.updateSettings)
+		r.Get("/client-setup", a.clientSetup)
 		r.Get("/oidc-providers", a.listOIDCProviders)
 		r.Post("/oidc-providers", a.createOIDCProvider)
 		r.Patch("/oidc-providers/{id}", a.updateOIDCProvider)

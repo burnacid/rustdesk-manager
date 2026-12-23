@@ -43,6 +43,18 @@ export type ServerSettings = {
   oidc_redirect_url: string;
 };
 
+export type ClientSetup = {
+  id_server: string;
+  relay_server: string;
+  api_server: string;
+  key: string;
+  key_configured: boolean;
+  key_file: string;
+  config_string?: string;
+  config_command?: string;
+  key_command?: string;
+};
+
 export type OIDCProvider = {
   id: number;
   name: string;

@@ -9,6 +9,32 @@ next version's section (see "Releasing" in the README).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- **RustDesk client setup** card under Settings: the ID server, relay, API server and
+  hbbs key to enter in the RustDesk app, plus a config string for **Import server
+  config** and a `rustdesk.exe --config` command. The key is read from hbbs's
+  `id_ed25519.pub` (mount it at `/hbb`, or set `HBBS_KEY_FILE`) or from `HBBS_KEY`.
+  New optional settings: `ID_SERVER` and `RELAY_SERVER`.
+
+- **Patched hbbs/hbbr image** in `hbbs/`: upstream rustdesk-server with the secure TCP
+  key exchange (rustdesk-server PR #744). RustDesk apps signed in to an account can now
+  connect, where the official open-source hbbs fails with "Failed to secure tcp:
+  deadline has elapsed". Published as `burnacid/rustdesk-server-kx`; the example compose
+  file uses it.
+
+### Security
+- Updated go-jose to 4.1.9: fixes three denial-of-service vulnerabilities, including
+  GO-2026-6810 and GO-2026-6812, that were reachable through the single sign-on
+  callback. Other Go and web dependencies updated to their latest compatible versions,
+  including the SQLite driver (modernc.org/sqlite 1.64).
+
+### Changed
+- README: Troubleshooting explains why connections fail with "Failed to secure tcp:
+  deadline has elapsed" while signed in to the RustDesk app with the official
+  open-source hbbs, and what you can do about it.
+
 ## [1.1.1] - 2026-11-12
 
 ### Added
@@ -77,7 +103,8 @@ MariaDB), but has not yet been tried against a real RustDesk client.
 - `reset-password` and `version` commands.
 - SQLite or MariaDB/MySQL; a Docker image running as a non-root user.
 
-[Unreleased]: https://github.com/burnacid/rustdesk-manager/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/burnacid/rustdesk-manager/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/burnacid/rustdesk-manager/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/burnacid/rustdesk-manager/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/burnacid/rustdesk-manager/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/burnacid/rustdesk-manager/compare/v0.1.0...v1.0.0

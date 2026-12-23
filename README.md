@@ -81,6 +81,16 @@ server and key you already use, and set **API server** to `http://your-server:21
 (or your HTTPS address, see below). If you leave it empty, the client uses
 `http://<ID server host>:21114` automatically.
 
+**Fill in the Key** (the contents of hbbs's `id_ed25519.pub`). With an empty Key field
+the app uses RustDesk's public server key, so it can't check that it is talking to your
+hbbs. **Settings → RustDesk client setup** in the console shows all four values with
+copy buttons, and a config string you can paste with **Import server config** in the app.
+
+**Signing in to the app needs an hbbs that supports the secure TCP handshake.** The
+official open-source hbbs (1.1.16) doesn't, so connections fail while signed in. The
+example compose file therefore builds a patched hbbs/hbbr from [hbbs/](hbbs/README.md).
+See [Troubleshooting](#troubleshooting).
+
 On an installed client you can also set it from an administrator terminal:
 `rustdesk.exe --option api-server https://rustdesk.example.com`
 
@@ -280,10 +290,40 @@ script prints the commands that finish the release by hand.
 | `TRUST_PROXY` | `false` | `true` behind your own reverse proxy |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `METRICS_TOKEN` | empty (off) | Turns on `/metrics`; Prometheus sends it as a bearer token |
+| `HBBS_KEY_FILE` | `/hbb/id_ed25519.pub` | hbbs's public key file, shown under Settings → RustDesk client setup |
+| `HBBS_KEY` | empty | The hbbs public key itself; overrides `HBBS_KEY_FILE` |
+| `ID_SERVER` | host of `PUBLIC_URL` | ID server shown in the client setup |
+| `RELAY_SERVER` | empty | Relay server shown in the client setup (empty: the client uses the ID server host) |
 
 Settings that can change at runtime (registered devices only, recording uploads,
 how long to keep old data, SSO providers, deploy tokens) are under **Settings** in
 the web console.
+
+## Troubleshooting
+
+### "Failed to secure tcp: deadline has elapsed" after signing in to the RustDesk app
+Connections work while signed out, but fail with this error once you sign in with the
+app's **Login** button.
+
+A signed-in RustDesk app (1.5 and later) first asks hbbs for an encrypted connection and
+waits for hbbs to start a key exchange. The official open-source hbbs (1.1.16, the latest
+release) never does, so the wait runs out. RustDesk Server Pro's hbbs supports it.
+RustDesk Manager can't fix this: it isn't part of the connection, and the app refuses
+the settings that would change it from strategies.
+
+What you can do:
+- **Use the patched hbbs from [hbbs/](hbbs/README.md)** (recommended; the example compose
+  file already does). It is upstream rustdesk-server plus pull request
+  [#744](https://github.com/rustdesk/rustdesk-server/pull/744), which adds the key
+  exchange and isn't merged upstream yet. Keep your hbbs data folder so the key and
+  device IDs stay the same. hbbs must run with its own key pair (the default, not
+  `-k <public key>`), and **every app needs that key in its Key field**, or it rejects
+  the exchange.
+- **Turn on "Use WebSocket"** in each app's network settings. The app then skips the
+  handshake, but every session goes through the relay (no direct connections), and
+  hbbs/hbbr ports 21118/21119 must be reachable. Strategies can't set this option.
+- **Stay signed out** on machines you connect from. Signed-out connections work, but
+  without the address book and accessible devices.
 
 ## Limitations
 
