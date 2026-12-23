@@ -3,15 +3,19 @@
 # nginx) in front of port 21114 for HTTPS, then set the client's
 # "API server" to https://your-domain.
 services:
+  # hbbs/hbbr from ./hbbs: upstream plus the secure TCP key exchange, so RustDesk apps
+  # signed in to an account can connect (see hbbs/README.md). To build it yourself, add
+  # "build: ./hbbs". With the official image (rustdesk/rustdesk-server:latest) signed-in
+  # apps fail with "Failed to secure tcp".
   hbbs:
-    image: rustdesk/rustdesk-server:latest
+    image: burnacid/rustdesk-server-kx:latest
     command: hbbs
     volumes: [./hbb:/root]
     network_mode: host
     restart: unless-stopped
 
   hbbr:
-    image: rustdesk/rustdesk-server:latest
+    image: burnacid/rustdesk-server-kx:latest
     command: hbbr
     volumes: [./hbb:/root]
     network_mode: host
@@ -20,12 +24,15 @@ services:
   manager:
     image: burnacid/rustdesk-manager:latest   # a loaded image file, or built from this folder:
     ports: ["21114:21114"]
-    volumes: [manager-data:/data]   # a named volume: the server runs as a non-root user
+    volumes:
+      - manager-data:/data   # a named volume: the server runs as a non-root user
+      - ./hbb:/hbb:ro        # hbbs's key, shown under Settings → RustDesk client setup
     environment:
       PUBLIC_URL: http://your-server:21114   # external URL, used for SSO redirects
       ADMIN_INITIAL_PASSWORD: change-me       # first start only
       # TRUST_PROXY: "true"                   # only behind your own HTTPS reverse proxy
       # METRICS_TOKEN: long-random-string     # turns on /metrics for Prometheus
+      # ID_SERVER: hbbs.example.com           # if hbbs isn't on the PUBLIC_URL host
       DB_DRIVER: sqlite                       # or mysql (see below)
       # DB_DRIVER: mysql
       # DB_DSN: rustdesk:secret@tcp(mariadb:3306)/rustdesk?parseTime=true&charset=utf8mb4

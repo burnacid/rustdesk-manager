@@ -22,7 +22,11 @@ the server log (`docker compose logs manager`).
 On A and B: **Settings → Network → ID/Relay server**.
 
 - [ ] **ID server**: your `hbbs` host. **Relay server**: your `hbbr` host. **Key**: the
-      contents of `id_ed25519.pub` from `hbbs`.
+      contents of `id_ed25519.pub` from `hbbs` (also under **Settings → RustDesk client
+      setup** in the console).
+- [ ] Your hbbs supports the secure TCP handshake, or connections fail with "Failed
+      to secure tcp" once you sign in (step 2). The official open-source hbbs doesn't;
+      see Troubleshooting in the README.
 - [ ] **API server**: the `PUBLIC_URL` of RustDesk Manager, e.g.
       `https://rustdesk.example.com` (no trailing slash).
 - [ ] Within a minute, A and B appear under **Devices**, shown as online, with the

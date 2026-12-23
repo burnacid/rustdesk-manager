@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +23,14 @@ type Config struct {
 	LogLevel      string
 	TrustProxy    bool   // use X-Forwarded-For / X-Real-IP (only behind your own reverse proxy)
 	MetricsToken  string // enables /metrics; scrapers send it as a Bearer token
+
+	// RustDesk client setup shown in the console. The client needs hbbs's public key:
+	// with an empty Key field it uses RustDesk's public server key and can't verify
+	// your hbbs (a signed-in client's key exchange then fails).
+	HBBSKey     string // hbbs public key; overrides HBBSKeyFile
+	HBBSKeyFile string // path to hbbs's id_ed25519.pub, read on each request
+	IDServer    string // ID server host for clients; default: host of PublicURL
+	RelayServer string // relay server host for clients; default: empty (client derives it)
 }
 
 func env(key, def string) string {
@@ -44,6 +53,10 @@ func Load() (*Config, error) {
 		LogLevel:      env("LOG_LEVEL", "info"),
 		TrustProxy:    env("TRUST_PROXY", "false") == "true",
 		MetricsToken:  env("METRICS_TOKEN", ""),
+		HBBSKey:       strings.TrimSpace(env("HBBS_KEY", "")),
+		HBBSKeyFile:   env("HBBS_KEY_FILE", "/hbb/id_ed25519.pub"),
+		IDServer:      strings.TrimSpace(env("ID_SERVER", "")),
+		RelayServer:   strings.TrimSpace(env("RELAY_SERVER", "")),
 	}
 	if c.DBDriver != "sqlite" && c.DBDriver != "mysql" {
 		return nil, fmt.Errorf("DB_DRIVER must be sqlite or mysql, got %q", c.DBDriver)
@@ -67,6 +80,33 @@ func Load() (*Config, error) {
 		c.SessionSecret = secret
 	}
 	return c, nil
+}
+
+// ServerKey returns hbbs's public key from HBBS_KEY or HBBS_KEY_FILE, or "" if neither
+// is available. The file is read each time so a regenerated key shows up at once.
+func (c *Config) ServerKey() string {
+	if c.HBBSKey != "" {
+		return c.HBBSKey
+	}
+	if c.HBBSKeyFile == "" {
+		return ""
+	}
+	b, err := os.ReadFile(c.HBBSKeyFile)
+	if err != nil || len(b) > 1024 {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// IDServerHost returns ID_SERVER, or the host name of PUBLIC_URL.
+func (c *Config) IDServerHost() string {
+	if c.IDServer != "" {
+		return c.IDServer
+	}
+	if u, err := url.Parse(c.PublicURL); err == nil {
+		return u.Hostname()
+	}
+	return ""
 }
 
 func (c *Config) RecordingsDir() string { return filepath.Join(c.DataDir, "recordings") }

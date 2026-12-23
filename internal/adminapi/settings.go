@@ -1,6 +1,8 @@
 package adminapi
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -356,4 +358,42 @@ func (a *API) deleteRecording(w http.ResponseWriter, r *http.Request) {
 	_ = os.Remove(path)
 	a.db.Delete(rec)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ClientConfigString encodes server settings the way RustDesk's "Import server config"
+// and `rustdesk --config` read them: unsigned JSON, URL-safe base64 without padding,
+// reversed (reference/rustdesk/src/custom_server.rs, flutter/lib/common.dart ServerConfig).
+func ClientConfigString(host, relay, api, key string) string {
+	b, _ := json.Marshal(struct {
+		Host  string `json:"host"`
+		Relay string `json:"relay"`
+		API   string `json:"api"`
+		Key   string `json:"key"`
+	}{host, relay, api, key})
+	r := []rune(base64.RawURLEncoding.EncodeToString(b))
+	for i, j := 0, len(r)-1; i < j; i, j = i+1, j-1 {
+		r[i], r[j] = r[j], r[i]
+	}
+	return string(r)
+}
+
+// GET /admin/api/client-setup: what to enter in the RustDesk app's network settings.
+func (a *API) clientSetup(w http.ResponseWriter, _ *http.Request) {
+	key := a.cfg.ServerKey()
+	host := a.cfg.IDServerHost()
+	out := map[string]any{
+		"id_server":      host,
+		"relay_server":   a.cfg.RelayServer,
+		"api_server":     a.cfg.PublicURL,
+		"key":            key,
+		"key_configured": key != "",
+		"key_file":       a.cfg.HBBSKeyFile,
+	}
+	if key != "" {
+		cs := ClientConfigString(host, a.cfg.RelayServer, a.cfg.PublicURL, key)
+		out["config_string"] = cs
+		out["config_command"] = "rustdesk.exe --config " + cs
+		out["key_command"] = "rustdesk.exe --option key " + key
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }

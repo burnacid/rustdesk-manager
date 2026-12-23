@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Plus } from "lucide-react";
-import { api, type DeployToken, type OIDCProvider, type ServerSettings } from "../lib/api";
+import { api, type ClientSetup, type DeployToken, type OIDCProvider, type ServerSettings } from "../lib/api";
 import { dateTime, timeAgo } from "../lib/format";
 import { Badge, Button, Card, ErrorText, Field, Input, Loading, Modal, PageHeader, Select, Table, Td } from "../components/ui";
 
@@ -11,6 +11,7 @@ export function Settings() {
       <PageHeader title="Settings" />
       <div className="space-y-6">
         <General />
+        <ClientSetupCard />
         <Providers />
         <DeployTokens />
         <APITokens />
@@ -118,6 +119,57 @@ function Retention({ settings }: { settings: ServerSettings }) {
         {saved && <span className="text-green-700 dark:text-green-400">Saved</span>}
       </div>
     </form>
+  );
+}
+
+function SetupRow({ label, value, help }: { label: string; value: string; help?: string }) {
+  return (
+    <div className="px-4 py-3 text-sm">
+      <span className="mb-1 block font-medium">{label}</span>
+      {value ? <CopyText text={value} /> : <span className="block text-slate-500">(leave empty)</span>}
+      {help && <span className="mt-1 block text-xs text-slate-500">{help}</span>}
+    </div>
+  );
+}
+
+function ClientSetupCard() {
+  const q = useQuery({ queryKey: ["client-setup"], queryFn: () => api<ClientSetup>("/client-setup") });
+  if (q.isPending) return <Loading />;
+  if (q.error) return <ErrorText error={q.error} />;
+  const d = q.data;
+  return (
+    <Card title="RustDesk client setup">
+      <p className="px-4 pt-3 text-sm text-slate-500 dark:text-slate-400">
+        Enter these in the RustDesk app under Settings → Network → ID/Relay server. Fill in the Key too: without it the app can&apos;t
+        verify your ID server. Signing in to the app also needs an hbbs that supports the secure TCP handshake; see Troubleshooting in
+        the README.
+      </p>
+      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+        <SetupRow label="ID server" value={d.id_server} help="Set with ID_SERVER; defaults to the host of PUBLIC_URL." />
+        <SetupRow label="Relay server" value={d.relay_server} help="Set with RELAY_SERVER. Empty means the client uses the ID server host." />
+        <SetupRow label="API server" value={d.api_server} />
+        {d.key_configured ? (
+          <>
+            <SetupRow label="Key" value={d.key} />
+            <SetupRow
+              label="Config string"
+              value={d.config_string ?? ""}
+              help="Paste with Import server config in the app's network settings, or run the command below as administrator on an installed client."
+            />
+            <SetupRow label="Install command" value={d.config_command ?? ""} />
+            <SetupRow label="Set only the key" value={d.key_command ?? ""} />
+          </>
+        ) : (
+          <div className="px-4 py-3 text-sm">
+            <span className="font-medium">Key</span>
+            <span className="block text-amber-600 dark:text-amber-400">
+              Not found. Mount the hbbs data folder so {d.key_file || "id_ed25519.pub"} exists, or set HBBS_KEY to the contents of
+              id_ed25519.pub.
+            </span>
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }
 
